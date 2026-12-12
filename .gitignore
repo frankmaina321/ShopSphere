@@ -1,0 +1,41 @@
+# Node.js dependencies
+node_modules/
+frontend/node_modules/
+backend/node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+frontend/.env
+backend/.env
+
+# Production build files
+frontend/dist/
+backend/dist/
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# VS Code local workspace settings
+.vscode/
+
+# Temporary files
+*.tmp
+*.temp
+
+
+# Local database backups
+*.sql.bak
+*.dump
+
+# Private keys and certificates
+*.pem
+*.key

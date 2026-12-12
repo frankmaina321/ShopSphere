@@ -1,0 +1,46 @@
+/* Import Tailwind CSS utilities. */
+@import "tailwindcss";
+
+/* Define reusable ShopSphere brand colors.  */
+:root {
+  font-family: 'Inter', Arial, sans-serif;
+
+  --primary: #6c3ce9;
+  --primary-dark: #5425c7;
+  --accent: #ffb547;
+  --background: #f8f7fc;
+  --text-dark: #211d35;
+  --text-muted: #77738a;
+}
+
+/* Applyconsistent sizing cross all elements */
+*{
+  box-sizing:border-box;
+}
+
+/* Configure the main document */
+html{
+  scroll-behavior: smooth;
+}
+
+/* Remove default browsing space */
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--background);
+  color: var(--text-dark);
+}
+
+/* make form controls inherit the application fonts */
+button,
+input,
+textarea,
+select{
+  font: inherit;
+}
+
+/* Ensure button display and pointer on hoover */
+button {
+  cursor: pointer;
+}
