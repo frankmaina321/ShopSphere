@@ -1,32 +1,34 @@
-// Import Express to create the backend application
+
 import express from 'express';
-
-//Import CORS to allow communication with frontend
 import cors from 'cors';
-
-//Import dotenv to access environment variables
 import dotenv from 'dotenv';
 
-//Import MYSQL connection pool
+// Import the shared MySQL connection pool.
 import db from '../config/db.js';
 
-//Load environment variables
+// Import category routes.
+import categoryRoutes from '../routes/categoryRoutes.js';
+
+// Load environment variables.
 dotenv.config();
 
-//Initialize the express application
+// Initialize the Express application.
 const app = express();
 
-//Set the server port from environment variables
+// Configure the server port.
 const PORT = process.env.PORT || 5000;
 
-//Enable cross origin resources sharing
+// Enable communication with the frontend.
 app.use(cors());
 
-//Allow the server to receive JSON request bodies
+// Allow the server to receive JSON request bodies.
 app.use(express.json());
 
-//Basic API health check route
-//Confirms the backend server is running.
+// ============================================
+// HEALTH CHECK ROUTES
+// ============================================
+
+// Check whether the API server is running.
 app.get('/api/health', (req, res) => {
     res.status(200).json({
         success: true,
@@ -34,17 +36,16 @@ app.get('/api/health', (req, res) => {
     });
 });
 
-//Database health-check route. Checks whether the backend can communicate with MYSQL
+// Check whether the database connection works.
 app.get('/api/health/db', async (req, res) => {
-    try{
-        //Execute a simple query to test connection
+    try {
         await db.query('SELECT 1');
+
         res.status(200).json({
             success: true,
-            message: 'MYSQL database connection successfull'
+            message: 'MySQL database connection successful.'
         });
     } catch (error) {
-        //Log the actual error for development troubleshooting.
         console.error('Database connection error:', error.message);
 
         res.status(500).json({
@@ -54,7 +55,17 @@ app.get('/api/health/db', async (req, res) => {
     }
 });
 
-// Start the Express server and display the actual port number.
+// ============================================
+// API ROUTES
+// ============================================
+
+// Register category endpoints.
+app.use('/api/categories', categoryRoutes);
+
+// ============================================
+// START SERVER
+// ============================================
+
 app.listen(PORT, () => {
     console.log(`ShopSphere backend running on port ${PORT}`);
 });
