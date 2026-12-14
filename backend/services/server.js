@@ -2,6 +2,8 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+// Import product routes.
+import productRoutes from '../routes/productRoutes.js';
 
 // Import the shared MySQL connection pool.
 import db from '../config/db.js';
@@ -61,6 +63,8 @@ app.get('/api/health/db', async (req, res) => {
 
 // Register category endpoints.
 app.use('/api/categories', categoryRoutes);
+// Register product endpoints.
+app.use('/api/products', productRoutes);
 
 // ============================================
 // START SERVER
