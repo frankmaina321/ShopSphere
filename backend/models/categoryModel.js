@@ -27,7 +27,7 @@ export const getCategoryById = async (id) => {
     return rows[0] || null;
 };
 
-// Create a new category using parameterized SQL.
+// Create a new category.
 export const createCategory = async (categoryName, description = null) => {
     const [result] = await db.execute(
         `INSERT INTO categories (category_name, description)
@@ -36,4 +36,35 @@ export const createCategory = async (categoryName, description = null) => {
     );
 
     return getCategoryById(result.insertId);
+};
+
+// Update an existing category.
+export const updateCategory = async (id, categoryName, description = null) => {
+    const [result] = await db.execute(
+        `UPDATE categories
+         SET category_name = ?, description = ?
+         WHERE category_id = ?`,
+        [categoryName, description, id]
+    );
+
+    if (result.affectedRows === 0) {
+        const existingCategory = await getCategoryById(id);
+
+        if (!existingCategory) {
+            return null;
+        }
+    }
+
+    return getCategoryById(id);
+};
+
+// Delete a category using its ID.
+export const deleteCategory = async (id) => {
+    const [result] = await db.execute(
+        `DELETE FROM categories
+         WHERE category_id = ?`,
+        [id]
+    );
+
+    return result.affectedRows > 0;
 };
