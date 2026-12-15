@@ -1,26 +1,27 @@
+
 // Import Vite's configuration helper.
 import { defineConfig } from 'vite';
 
-//Import the react plugin for jsx support
+// Import the React plugin.
 import react from '@vitejs/plugin-react';
 
-//Import the tailwindcss vite plugin
+// Import the Tailwind CSS Vite plugin.
 import tailwindcss from '@tailwindcss/vite';
 
-// Configure the Vite development environment
+// Configure the Vite development environment.
 export default defineConfig({
-  plugins: [
-    react(),
-    tailwindcss()
-  ],
+    plugins: [
+        react(),
+        tailwindcss()
+    ],
 
-  //Forward frontend API requests to our Express backend
-  server: {
-    proxy: {
-      '/api': {
-        target: 'http://localhost:500',
-        changeOrigin: true
-      }
+    // Forward frontend API requests to Express.
+    server: {
+        proxy: {
+            '/api': {
+                target: 'http://localhost:5000',
+                changeOrigin: true
+            }
+        }
     }
-  }
 });

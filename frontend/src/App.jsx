@@ -1,11 +1,7 @@
 
-// Import React hooks for managing component state and lifecycle.
 import { useEffect, useState } from 'react';
+import { Routes, Route, Link, useNavigate } from 'react-router-dom';
 
-// Import Axios for communicating with the backend API.
-import axios from 'axios';
-
-// Import icons from Lucide React.
 import {
     ShoppingBag,
     Search,
@@ -15,49 +11,52 @@ import {
     Sparkles,
     Package,
     ShieldCheck,
-    Truck
+    Truck,
+    LogOut
 } from 'lucide-react';
 
-// Main ShopSphere application component.
-function App() {
+import api from './services/api';
+import { useAuth } from './context/AuthContext';
 
-    // Store the backend connection status.
+import CategoryList from './components/CategoryList';
+import ProductList from './components/ProductList';
+import ProductDetails from './components/ProductDetails';
+
+import Login from './pages/Login';
+import Register from './pages/Register';
+
+function HomePage() {
     const [apiStatus, setApiStatus] = useState('Checking connection...');
 
-    // Check the backend when the homepage first loads.
-    useEffect(() => {
+    const { user, isAuthenticated, logout, loading } = useAuth();
+    const navigate = useNavigate();
 
-        // Create an asynchronous function to test the API.
+    useEffect(() => {
         const checkBackend = async () => {
             try {
-                // Send a GET request to the backend health endpoint.
-                const response = await axios.get('/api/health');
-
-                // Update the status when the connection succeeds.
+                const response = await api.get('/health');
                 setApiStatus(response.data.message);
-
-            } catch (error) {
-                // Display a friendly message if the backend is unavailable.
+            } catch {
                 setApiStatus('Backend connection unavailable.');
             }
         };
 
-        // Execute the backend connection test.
         checkBackend();
-
     }, []);
 
-    // Render the ShopSphere homepage.
+    const handleLogout = () => {
+        logout();
+        navigate('/');
+    };
+
     return (
         <div className="min-h-screen bg-[#f8f7fc] text-[#211d35]">
 
-            {/* Main navigation bar */}
+            {/* Navigation */}
             <nav className="bg-white border-b border-gray-100">
-
                 <div className="max-w-7xl mx-auto px-6 py-5 flex items-center justify-between">
 
-                    {/* ShopSphere brand logo */}
-                    <div className="flex items-center gap-2">
+                    <a href="#home" className="flex items-center gap-2">
                         <div className="bg-[#6c3ce9] text-white p-2 rounded-xl">
                             <ShoppingBag size={25} />
                         </div>
@@ -65,27 +64,24 @@ function App() {
                         <h1 className="text-2xl font-extrabold tracking-tight">
                             Shop<span className="text-[#6c3ce9]">Sphere</span>
                         </h1>
-                    </div>
+                    </a>
 
-                    {/* Desktop navigation links */}
                     <div className="hidden md:flex items-center gap-8 text-sm font-semibold text-gray-600">
-                        <a href="#home" className="hover:text-[#6c3ce9]">
-                            Home
-                        </a>
-
-                        <a href="#categories" className="hover:text-[#6c3ce9]">
-                            Categories
-                        </a>
-
-                        <a href="#about" className="hover:text-[#6c3ce9]">
-                            About
-                        </a>
+                        <a href="#home" className="hover:text-[#6c3ce9]">Home</a>
+                        <a href="#categories" className="hover:text-[#6c3ce9]">Categories</a>
+                        <a href="#products" className="hover:text-[#6c3ce9]">Products</a>
+                        <a href="#about" className="hover:text-[#6c3ce9]">About</a>
                     </div>
 
-                    {/* Search, cart and account actions */}
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3">
+
                         <button
-                            aria-label="Search"
+                            aria-label="Search products"
+                            onClick={() =>
+                                document.getElementById('products')?.scrollIntoView({
+                                    behavior: 'smooth'
+                                })
+                            }
                             className="p-2 hover:bg-gray-100 rounded-full"
                         >
                             <Search size={21} />
@@ -93,31 +89,71 @@ function App() {
 
                         <button
                             aria-label="Shopping cart"
+                            onClick={() => {
+                                if (!isAuthenticated) {
+                                    navigate('/login');
+                                } else {
+                                    navigate('/cart');
+                                }
+                            }}
                             className="p-2 hover:bg-gray-100 rounded-full"
                         >
                             <ShoppingCart size={21} />
                         </button>
 
-                        <button className="hidden sm:flex items-center gap-2 bg-[#6c3ce9] text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-[#5425c7] transition">
-                            <UserRound size={17} />
-                            Sign In
-                        </button>
-                    </div>
+                        {!loading && (
+                            isAuthenticated ? (
+                                <div className="flex items-center gap-3">
 
+                                    <div className="hidden sm:flex items-center gap-2 text-sm font-semibold">
+                                        <UserRound size={18} className="text-[#6c3ce9]" />
+                                        <span>
+                                            {user?.full_name}
+                                        </span>
+                                    </div>
+
+                                    <button
+                                        onClick={handleLogout}
+                                        className="flex items-center gap-2 bg-red-50 text-red-600 px-4 py-2.5 rounded-xl font-semibold hover:bg-red-100 transition"
+                                    >
+                                        <LogOut size={17} />
+                                        Sign Out
+                                    </button>
+
+                                </div>
+                            ) : (
+                                <div className="flex items-center gap-2">
+
+                                    <Link
+                                        to="/login"
+                                        className="hidden sm:flex items-center gap-2 border border-[#6c3ce9] text-[#6c3ce9] px-4 py-2.5 rounded-xl font-semibold hover:bg-purple-50 transition"
+                                    >
+                                        <UserRound size={17} />
+                                        Sign In
+                                    </Link>
+
+                                    <Link
+                                        to="/register"
+                                        className="flex items-center gap-2 bg-[#6c3ce9] text-white px-4 py-2.5 rounded-xl font-semibold hover:bg-[#5425c7] transition"
+                                    >
+                                        Create Account
+                                    </Link>
+
+                                </div>
+                            )
+                        )}
+
+                    </div>
                 </div>
             </nav>
 
-            {/* Main homepage content */}
             <main>
 
-                {/* Hero section */}
+                {/* Hero */}
                 <section id="home" className="max-w-7xl mx-auto px-6 py-16 md:py-24">
-
                     <div className="grid md:grid-cols-2 gap-12 items-center">
 
-                        {/* Hero text */}
                         <div>
-
                             <div className="inline-flex items-center gap-2 bg-purple-100 text-[#6c3ce9] px-4 py-2 rounded-full text-sm font-bold mb-6">
                                 <Sparkles size={16} />
                                 Your world of shopping
@@ -136,16 +172,16 @@ function App() {
                                 everyday essentials.
                             </p>
 
-                            <button className="flex items-center gap-3 bg-[#6c3ce9] text-white px-7 py-4 rounded-xl font-bold hover:bg-[#5425c7] transition shadow-lg shadow-purple-200">
+                            <a
+                                href="#products"
+                                className="inline-flex items-center gap-3 bg-[#6c3ce9] text-white px-7 py-4 rounded-xl font-bold hover:bg-[#5425c7] transition shadow-lg shadow-purple-200"
+                            >
                                 Explore Products
                                 <ArrowRight size={19} />
-                            </button>
-
+                            </a>
                         </div>
 
-                        {/* Decorative hero illustration */}
                         <div className="relative">
-
                             <div className="bg-gradient-to-br from-[#6c3ce9] via-[#8e54e9] to-[#ff7043] rounded-[2rem] min-h-[320px] md:min-h-[420px] flex items-center justify-center overflow-hidden">
 
                                 <div className="text-center text-white p-8">
@@ -164,28 +200,22 @@ function App() {
                                     </p>
                                 </div>
 
-                                {/* Decorative background circles */}
                                 <div className="absolute -top-12 -right-12 w-48 h-48 bg-white/10 rounded-full" />
-
                                 <div className="absolute -bottom-16 -left-12 w-56 h-56 bg-orange-300/20 rounded-full" />
-
                             </div>
-
                         </div>
 
                     </div>
                 </section>
 
-                {/* Shopping benefits section */}
+                {/* Shopping benefits */}
                 <section id="about" className="bg-white py-12">
-
                     <div className="max-w-7xl mx-auto px-6 grid sm:grid-cols-3 gap-8">
 
                         <div className="flex items-center gap-4">
                             <div className="bg-purple-100 text-[#6c3ce9] p-3 rounded-xl">
                                 <Package size={26} />
                             </div>
-
                             <div>
                                 <h3 className="font-bold">Wide Selection</h3>
                                 <p className="text-sm text-gray-500">
@@ -198,7 +228,6 @@ function App() {
                             <div className="bg-orange-100 text-[#ff7043] p-3 rounded-xl">
                                 <ShieldCheck size={26} />
                             </div>
-
                             <div>
                                 <h3 className="font-bold">Secure Shopping</h3>
                                 <p className="text-sm text-gray-500">
@@ -211,7 +240,6 @@ function App() {
                             <div className="bg-blue-100 text-blue-600 p-3 rounded-xl">
                                 <Truck size={26} />
                             </div>
-
                             <div>
                                 <h3 className="font-bold">Order Tracking</h3>
                                 <p className="text-sm text-gray-500">
@@ -223,24 +251,38 @@ function App() {
                     </div>
                 </section>
 
-                {/* Categories placeholder for a future phase */}
-                <section id="categories" className="max-w-7xl mx-auto px-6 py-16 text-center">
+                {/* Categories */}
+                <section id="categories" className="max-w-7xl mx-auto px-6 py-16">
+                    <div className="text-center mb-10">
+                        <h2 className="text-3xl font-extrabold mb-4">
+                            Explore Categories
+                        </h2>
+                        <p className="text-gray-500">
+                            Discover products across our shopping categories.
+                        </p>
+                    </div>
 
-                    <h2 className="text-3xl font-extrabold mb-4">
-                        Explore Our Marketplace
-                    </h2>
+                    <CategoryList />
+                </section>
 
-                    <p className="text-gray-500">
-                        Exciting product categories are coming soon.
-                    </p>
+                {/* Products */}
+                <section id="products" className="max-w-7xl mx-auto px-6 py-16">
+                    <div className="text-center mb-10">
+                        <h2 className="text-3xl font-extrabold mb-4">
+                            Featured Products
+                        </h2>
+                        <p className="text-gray-500">
+                            Explore the products available in our marketplace.
+                        </p>
+                    </div>
 
+                    <ProductList />
                 </section>
 
             </main>
 
             {/* Footer */}
             <footer className="bg-[#211d35] text-white py-8">
-
                 <div className="max-w-7xl mx-auto px-6 text-center">
 
                     <h2 className="text-xl font-bold mb-2">
@@ -251,23 +293,30 @@ function App() {
                         Discover more. Shop smarter.
                     </p>
 
-                    {/* Display the backend connection status */}
                     <p className="text-xs text-gray-400 mt-4">
                         API Status: {apiStatus}
                     </p>
 
                     <p className="text-xs text-gray-500 mt-4">
-                        © {new Date().getFullYear()} ShopSphere.
-                        All rights reserved.
+                        © {new Date().getFullYear()} ShopSphere. All rights reserved.
                     </p>
 
                 </div>
-
             </footer>
 
         </div>
     );
 }
 
-// Export the application component.
+function App() {
+    return (
+        <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/products/:id" element={<ProductDetails />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+        </Routes>
+    );
+}
+
 export default App;

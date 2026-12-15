@@ -1,25 +1,56 @@
 
-// Import the shared MySQL connection pool.
 import db from '../config/db.js';
 
-// Retrieve all products, including their category names.
+// Shared query: retrieve product details and all associated images.
+const productSelect = `
+    SELECT
+        p.product_id,
+        p.category_id,
+        c.category_name,
+        p.product_name,
+        p.description,
+        p.sku,
+        p.price,
+        p.stock_quantity,
+        p.product_status,
+        p.created_at,
+        p.updated_at,
+        (
+            SELECT pi.image_url
+            FROM product_images pi
+            WHERE pi.product_id = p.product_id
+            ORDER BY pi.is_primary DESC, pi.display_order ASC, pi.image_id ASC
+            LIMIT 1
+        ) AS primary_image_url,
+        (
+            SELECT JSON_ARRAYAGG(
+                JSON_OBJECT(
+                    'image_id', ordered_images.image_id,
+                    'image_url', ordered_images.image_url,
+                    'is_primary', ordered_images.is_primary,
+                    'display_order', ordered_images.display_order
+                )
+            )
+            FROM (
+                SELECT
+                    pi.image_id,
+                    pi.image_url,
+                    pi.is_primary,
+                    pi.display_order
+                FROM product_images pi
+                WHERE pi.product_id = p.product_id
+                ORDER BY pi.is_primary DESC, pi.display_order ASC, pi.image_id ASC
+            ) AS ordered_images
+        ) AS images
+    FROM products p
+    INNER JOIN categories c
+        ON p.category_id = c.category_id
+`;
+
+// Retrieve all products.
 export const getAllProducts = async () => {
     const [rows] = await db.query(
-        `SELECT
-            p.product_id,
-            p.category_id,
-            c.category_name,
-            p.product_name,
-            p.description,
-            p.sku,
-            p.price,
-            p.stock_quantity,
-            p.product_status,
-            p.created_at,
-            p.updated_at
-         FROM products p
-         INNER JOIN categories c
-            ON p.category_id = c.category_id
+        `${productSelect}
          ORDER BY p.created_at DESC`
     );
 
@@ -29,21 +60,7 @@ export const getAllProducts = async () => {
 // Retrieve a single product using its ID.
 export const getProductById = async (id) => {
     const [rows] = await db.execute(
-        `SELECT
-            p.product_id,
-            p.category_id,
-            c.category_name,
-            p.product_name,
-            p.description,
-            p.sku,
-            p.price,
-            p.stock_quantity,
-            p.product_status,
-            p.created_at,
-            p.updated_at
-         FROM products p
-         INNER JOIN categories c
-            ON p.category_id = c.category_id
+        `${productSelect}
          WHERE p.product_id = ?`,
         [id]
     );
@@ -150,21 +167,7 @@ export const searchProducts = async (searchTerm) => {
     const searchValue = `%${searchTerm}%`;
 
     const [rows] = await db.execute(
-        `SELECT
-            p.product_id,
-            p.category_id,
-            c.category_name,
-            p.product_name,
-            p.description,
-            p.sku,
-            p.price,
-            p.stock_quantity,
-            p.product_status,
-            p.created_at,
-            p.updated_at
-         FROM products p
-         INNER JOIN categories c
-            ON p.category_id = c.category_id
+        `${productSelect}
          WHERE
             p.product_name LIKE ?
             OR p.sku LIKE ?

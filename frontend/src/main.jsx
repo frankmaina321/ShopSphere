@@ -1,18 +1,19 @@
-// Import React's StrictMode for development checks.
+
 import { StrictMode } from 'react';
-
-//Import the React DOM rendering functionality
 import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
 
-//Import the main application components.
-import App from './App.jsx'
+import App from './App.jsx';
+import { AuthProvider } from './context/AuthContext.jsx';
 
-//import global styles
 import './index.css';
 
-//Find the root HTML element and render the application.
 createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <App/>
-  </StrictMode>
+    <StrictMode>
+        <BrowserRouter>
+            <AuthProvider>
+                <App />
+            </AuthProvider>
+        </BrowserRouter>
+    </StrictMode>
 );

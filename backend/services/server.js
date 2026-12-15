@@ -2,14 +2,12 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-// Import product routes.
-import productRoutes from '../routes/productRoutes.js';
 
-// Import the shared MySQL connection pool.
 import db from '../config/db.js';
 
-// Import category routes.
 import categoryRoutes from '../routes/categoryRoutes.js';
+import productRoutes from '../routes/productRoutes.js';
+import authRoutes from '../routes/authRoutes.js';
 
 // Load environment variables.
 dotenv.config();
@@ -23,14 +21,13 @@ const PORT = process.env.PORT || 5000;
 // Enable communication with the frontend.
 app.use(cors());
 
-// Allow the server to receive JSON request bodies.
+// Allow JSON request bodies.
 app.use(express.json());
 
 // ============================================
 // HEALTH CHECK ROUTES
 // ============================================
 
-// Check whether the API server is running.
 app.get('/api/health', (req, res) => {
     res.status(200).json({
         success: true,
@@ -38,7 +35,6 @@ app.get('/api/health', (req, res) => {
     });
 });
 
-// Check whether the database connection works.
 app.get('/api/health/db', async (req, res) => {
     try {
         await db.query('SELECT 1');
@@ -61,10 +57,9 @@ app.get('/api/health/db', async (req, res) => {
 // API ROUTES
 // ============================================
 
-// Register category endpoints.
 app.use('/api/categories', categoryRoutes);
-// Register product endpoints.
 app.use('/api/products', productRoutes);
+app.use('/api/auth', authRoutes);
 
 // ============================================
 // START SERVER
