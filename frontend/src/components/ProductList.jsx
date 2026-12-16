@@ -5,13 +5,18 @@ import {
     ShoppingBag,
     Search,
     X,
-    Eye
+    Eye,
+    ShoppingCart,
+    LoaderCircle,
+    CheckCircle
 } from 'lucide-react';
 
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { getProducts, searchProducts } from '../services/productService';
 import { getCategories } from '../services/categoryService';
+import { addCartItem } from '../services/cartService';
+import { useAuth } from '../context/AuthContext';
 
 function ProductList() {
     const [products, setProducts] = useState([]);
@@ -22,6 +27,12 @@ function ProductList() {
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+
+    const [addingId, setAddingId] = useState(null);
+    const [cartFeedback, setCartFeedback] = useState({});
+
+    const { isAuthenticated } = useAuth();
+    const navigate = useNavigate();
 
     useEffect(() => {
         const loadData = async () => {
@@ -40,7 +51,7 @@ function ProductList() {
                 if (categoryResponse.success) {
                     setCategories(categoryResponse.data);
                 }
-            } catch (err) {
+            } catch {
                 setError('Could not connect to load marketplace data.');
             } finally {
                 setLoading(false);
@@ -63,7 +74,7 @@ function ProductList() {
                 if (response.success) {
                     setProducts(response.data);
                 }
-            } catch (err) {
+            } catch {
                 setError('Unable to reload products.');
             } finally {
                 setLoading(false);
@@ -83,7 +94,7 @@ function ProductList() {
             } else {
                 setError('Unable to search products.');
             }
-        } catch (err) {
+        } catch {
             setError('Product search failed. Please try again.');
         } finally {
             setLoading(false);
@@ -105,10 +116,61 @@ function ProductList() {
             } else {
                 setError('Unable to reload products.');
             }
-        } catch (err) {
+        } catch {
             setError('Unable to reload products.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleAddToCart = async (product) => {
+        if (!isAuthenticated) {
+            navigate('/login');
+            return;
+        }
+
+        if (Number(product.stock_quantity) <= 0) {
+            return;
+        }
+
+        try {
+            setAddingId(product.product_id);
+            setCartFeedback((previous) => ({
+                ...previous,
+                [product.product_id]: null
+            }));
+
+            const response = await addCartItem(product.product_id, 1);
+
+            if (response.success) {
+                setCartFeedback((previous) => ({
+                    ...previous,
+                    [product.product_id]: {
+                        type: 'success',
+                        message: 'Added to cart successfully!'
+                    }
+                }));
+            } else {
+                setCartFeedback((previous) => ({
+                    ...previous,
+                    [product.product_id]: {
+                        type: 'error',
+                        message: response.message || 'Unable to add product.'
+                    }
+                }));
+            }
+        } catch (err) {
+            setCartFeedback((previous) => ({
+                ...previous,
+                [product.product_id]: {
+                    type: 'error',
+                    message:
+                        err.response?.data?.message ||
+                        'Unable to add product to cart.'
+                }
+            }));
+        } finally {
+            setAddingId(null);
         }
     };
 
@@ -210,86 +272,125 @@ function ProductList() {
             {!error && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
 
-                    {filteredProducts.map((product) => (
-                        <article
-                            key={product.product_id}
-                            className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-lg transition duration-300"
-                        >
+                    {filteredProducts.map((product) => {
+                        const feedback = cartFeedback[product.product_id];
+                        const isAdding = addingId === product.product_id;
+                        const inStock = Number(product.stock_quantity) > 0;
 
-                            {/* Product Image */}
-                            <div className="h-56 bg-purple-50 flex items-center justify-center overflow-hidden">
-                                {product.primary_image_url ? (
-                                    <img
-                                        src={product.primary_image_url}
-                                        alt={product.product_name}
-                                        className="w-full h-full object-contain p-4"
-                                        loading="lazy"
-                                        onError={(event) => {
-                                            event.currentTarget.style.display = 'none';
-                                        }}
-                                    />
-                                ) : (
-                                    <Package
-                                        size={64}
-                                        className="text-[#6c3ce9]"
-                                    />
-                                )}
-                            </div>
-
-                            {/* Product Information */}
-                            <div className="p-5">
-
-                                <p className="text-xs font-semibold uppercase tracking-wide text-purple-600 mb-2">
-                                    {product.category_name}
-                                </p>
-
-                                <h3 className="text-lg font-bold text-[#211d35]">
-                                    {product.product_name}
-                                </h3>
-
-                                <p className="text-sm text-gray-500 mt-2 line-clamp-2">
-                                    {product.description || 'No description available.'}
-                                </p>
-
-                                <p className="text-xl font-extrabold text-[#6c3ce9] mt-4">
-                                    KES {Number(product.price).toLocaleString('en-KE', {
-                                        minimumFractionDigits: 2,
-                                        maximumFractionDigits: 2
-                                    })}
-                                </p>
-
-                                {/* Stock and Status */}
-                                <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
-
-                                    <span className="text-sm text-gray-500">
-                                        Stock: {product.stock_quantity}
-                                    </span>
-
-                                    <span className={`flex items-center gap-1 text-sm font-medium ${
-                                        Number(product.stock_quantity) > 0
-                                            ? 'text-green-600'
-                                            : 'text-red-500'
-                                    }`}>
-                                        <ShoppingBag size={16} />
-                                        {Number(product.stock_quantity) > 0
-                                            ? 'In Stock'
-                                            : 'Out of Stock'}
-                                    </span>
-
+                        return (
+                            <article
+                                key={product.product_id}
+                                className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-lg transition duration-300"
+                            >
+                                {/* Product Image */}
+                                <div className="h-56 bg-purple-50 flex items-center justify-center overflow-hidden">
+                                    {product.primary_image_url ? (
+                                        <img
+                                            src={product.primary_image_url}
+                                            alt={product.product_name}
+                                            className="w-full h-full object-contain p-4"
+                                            loading="lazy"
+                                            onError={(event) => {
+                                                event.currentTarget.style.display = 'none';
+                                            }}
+                                        />
+                                    ) : (
+                                        <Package
+                                            size={64}
+                                            className="text-[#6c3ce9]"
+                                        />
+                                    )}
                                 </div>
 
-                                {/* View Details Button */}
-                                <Link
-                                    to={`/products/${product.product_id}`}
-                                    className="mt-5 flex items-center justify-center gap-2 w-full bg-[#6c3ce9] hover:bg-[#5425c7] text-white font-bold py-3 rounded-xl transition"
-                                >
-                                    <Eye size={18} />
-                                    View Details
-                                </Link>
+                                {/* Product Information */}
+                                <div className="p-5">
 
-                            </div>
-                        </article>
-                    ))}
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-purple-600 mb-2">
+                                        {product.category_name}
+                                    </p>
+
+                                    <h3 className="text-lg font-bold text-[#211d35]">
+                                        {product.product_name}
+                                    </h3>
+
+                                    <p className="text-sm text-gray-500 mt-2 line-clamp-2">
+                                        {product.description || 'No description available.'}
+                                    </p>
+
+                                    <p className="text-xl font-extrabold text-[#6c3ce9] mt-4">
+                                        KES {Number(product.price).toLocaleString('en-KE', {
+                                            minimumFractionDigits: 2,
+                                            maximumFractionDigits: 2
+                                        })}
+                                    </p>
+
+                                    {/* Stock and Status */}
+                                    <div className="flex items-center justify-between mt-4 pt-4 border-t border-gray-100">
+
+                                        <span className="text-sm text-gray-500">
+                                            Stock: {product.stock_quantity}
+                                        </span>
+
+                                        <span className={`flex items-center gap-1 text-sm font-medium ${
+                                            inStock
+                                                ? 'text-green-600'
+                                                : 'text-red-500'
+                                        }`}>
+                                            <ShoppingBag size={16} />
+                                            {inStock ? 'In Stock' : 'Out of Stock'}
+                                        </span>
+
+                                    </div>
+
+                                    {/* Cart Feedback */}
+                                    {feedback && (
+                                        <div className={`mt-3 rounded-lg p-3 text-xs font-medium ${
+                                            feedback.type === 'success'
+                                                ? 'bg-green-50 text-green-700'
+                                                : 'bg-red-50 text-red-600'
+                                        }`}>
+                                            <div className="flex items-center gap-2">
+                                                {feedback.type === 'success' && (
+                                                    <CheckCircle size={15} />
+                                                )}
+                                                {feedback.message}
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {/* Add to Cart Button */}
+                                    <button
+                                        type="button"
+                                        onClick={() => handleAddToCart(product)}
+                                        disabled={!inStock || isAdding}
+                                        className="mt-5 flex items-center justify-center gap-2 w-full bg-[#ffb547] hover:bg-orange-400 text-[#211d35] font-bold py-3 rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed"
+                                    >
+                                        {isAdding ? (
+                                            <>
+                                                <LoaderCircle size={18} className="animate-spin" />
+                                                Adding...
+                                            </>
+                                        ) : (
+                                            <>
+                                                <ShoppingCart size={18} />
+                                                {inStock ? 'Add to Cart' : 'Out of Stock'}
+                                            </>
+                                        )}
+                                    </button>
+
+                                    {/* View Details Button */}
+                                    <Link
+                                        to={`/products/${product.product_id}`}
+                                        className="mt-3 flex items-center justify-center gap-2 w-full bg-[#6c3ce9] hover:bg-[#5425c7] text-white font-bold py-3 rounded-xl transition"
+                                    >
+                                        <Eye size={18} />
+                                        View Details
+                                    </Link>
+
+                                </div>
+                            </article>
+                        );
+                    })}
 
                 </div>
             )}

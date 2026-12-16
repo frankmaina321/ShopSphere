@@ -4,11 +4,14 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 
 import db from '../config/db.js';
+import adminOrderRoutes from '../routes/adminOrderRoutes.js';
+import dashboardRoutes from '../routes/dashboardRoutes.js';
 
 import categoryRoutes from '../routes/categoryRoutes.js';
 import productRoutes from '../routes/productRoutes.js';
 import authRoutes from '../routes/authRoutes.js';
 import cartRoutes from '../routes/cartRoutes.js';
+import orderRoutes from '../routes/orderRoutes.js';
 
 // Load environment variables.
 dotenv.config();
@@ -62,6 +65,9 @@ app.use('/api/categories', categoryRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/cart', cartRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/admin/orders', adminOrderRoutes);
+app.use('/api/admin/dashboard', dashboardRoutes);
 
 // ============================================
 // START SERVER

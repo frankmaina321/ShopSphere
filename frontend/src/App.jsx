@@ -2,6 +2,12 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Link, useNavigate } from 'react-router-dom';
 
+import Checkout from './pages/Checkout';
+import OrderConfirmation from './pages/OrderConfirmation';
+import OrderHistory from './pages/OrderHistory';
+import AdminOrders from './pages/AdminOrders';
+import AdminDashboard from './pages/AdminDashboard';
+
 import {
     ShoppingBag,
     Search,
@@ -24,6 +30,7 @@ import ProductDetails from './components/ProductDetails';
 
 import Login from './pages/Login';
 import Register from './pages/Register';
+import Cart from './pages/Cart';
 
 function HomePage() {
     const [apiStatus, setApiStatus] = useState('Checking connection...');
@@ -71,6 +78,23 @@ function HomePage() {
                         <a href="#categories" className="hover:text-[#6c3ce9]">Categories</a>
                         <a href="#products" className="hover:text-[#6c3ce9]">Products</a>
                         <a href="#about" className="hover:text-[#6c3ce9]">About</a>
+                        {user?.role === 'admin' && (
+    <Link
+        to="/admin/orders"
+        className="hover:text-[#6c3ce9]"
+    >
+        Manage Orders
+    </Link>
+)}
+
+{user?.role === 'admin' && (
+    <Link
+        to="/admin/dashboard"
+        className="hover:text-[#6c3ce9]"
+    >
+        Admin Dashboard
+    </Link>
+)}
                     </div>
 
                     <div className="flex items-center gap-3">
@@ -315,6 +339,12 @@ function App() {
             <Route path="/products/:id" element={<ProductDetails />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/orders/:orderId" element={<OrderConfirmation />} />
+            <Route path="/orders" element={<OrderHistory />} />
+            <Route path="/admin/dashboard" element={<AdminDashboard />} />
+            <Route path="/admin/orders" element={<AdminOrders />} />
+            <Route path="/checkout" element={<Checkout />} />
         </Routes>
     );
 }
