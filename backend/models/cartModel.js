@@ -173,3 +173,97 @@ export const addItemToCart = async (userId, productId, quantity) => {
         connection.release();
     }
 };
+
+
+
+// Update the quantity of an existing cart item.
+export const updateCartItemQuantity = async (
+    userId,
+    cartItemId,
+    quantity
+) => {
+    const connection = await db.getConnection();
+
+    try {
+        await connection.beginTransaction();
+
+        const [items] = await connection.execute(
+            `SELECT
+                ci.cart_item_id,
+                ci.quantity,
+                ci.product_id,
+                p.stock_quantity,
+                p.product_status
+             FROM cart_items ci
+             INNER JOIN carts c ON ci.cart_id = c.cart_id
+             INNER JOIN products p ON ci.product_id = p.product_id
+             WHERE ci.cart_item_id = ?
+               AND c.user_id = ?
+               AND c.cart_status = 'active'
+             FOR UPDATE`,
+            [cartItemId, userId]
+        );
+
+        const item = items[0];
+
+        if (!item) {
+            throw new Error('CART_ITEM_NOT_FOUND');
+        }
+
+        if (item.product_status !== 'active') {
+            throw new Error('PRODUCT_INACTIVE');
+        }
+
+        if (quantity > item.stock_quantity) {
+            throw new Error('INSUFFICIENT_STOCK');
+        }
+
+        await connection.execute(
+            `UPDATE cart_items
+             SET quantity = ?
+             WHERE cart_item_id = ?`,
+            [quantity, cartItemId]
+        );
+
+        await connection.commit();
+
+        return await getCartByUserId(userId);
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+};
+
+// Remove one item from the customer's active cart.
+export const removeCartItem = async (userId, cartItemId) => {
+    const [result] = await db.execute(
+        `DELETE ci
+         FROM cart_items ci
+         INNER JOIN carts c ON ci.cart_id = c.cart_id
+         WHERE ci.cart_item_id = ?
+           AND c.user_id = ?
+           AND c.cart_status = 'active'`,
+        [cartItemId, userId]
+    );
+
+    if (result.affectedRows === 0) {
+        throw new Error('CART_ITEM_NOT_FOUND');
+    }
+
+    return await getCartByUserId(userId);
+};
+
+// Remove all items from the customer's active cart.
+export const clearCart = async (userId) => {
+    const cart = await getOrCreateActiveCart(userId);
+
+    await db.execute(
+        `DELETE FROM cart_items
+         WHERE cart_id = ?`,
+        [cart.cart_id]
+    );
+
+    return await getCartByUserId(userId);
+};
