@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Package,
     ShoppingBag,
@@ -31,16 +31,28 @@ function ProductList() {
     const [addingId, setAddingId] = useState(null);
     const [cartFeedback, setCartFeedback] = useState({});
 
+    // Track requests to prevent outdated results from being displayed.
+    const searchRequestId = useRef(0);
+
+    // Prevent the initial search effect from running unnecessarily.
+    const isInitialSearch = useRef(true);
+
     const { isAuthenticated } = useAuth();
     const navigate = useNavigate();
 
+    // Load initial products and categories.
     useEffect(() => {
+        let isMounted = true;
+
         const loadData = async () => {
             try {
                 const [productResponse, categoryResponse] = await Promise.all([
                     getProducts(),
                     getCategories()
                 ]);
+
+                // Do not update state if the component has unmounted.
+                if (!isMounted) return;
 
                 if (productResponse.success) {
                     setProducts(productResponse.data);
@@ -52,77 +64,90 @@ function ProductList() {
                     setCategories(categoryResponse.data);
                 }
             } catch {
-                setError('Could not connect to load marketplace data.');
+                if (isMounted) {
+                    setError('Could not connect to load marketplace data.');
+                }
             } finally {
-                setLoading(false);
+                if (isMounted) {
+                    setLoading(false);
+                }
             }
         };
 
         loadData();
+
+        return () => {
+            isMounted = false;
+        };
     }, []);
 
-    const handleSearch = async (value) => {
-        setSearchTerm(value);
+    // Search products after the customer stops typing.
+    useEffect(() => {
+        // The initial load effect already retrieves all products.
+        if (isInitialSearch.current) {
+            isInitialSearch.current = false;
+            return;
+        }
 
-        if (!value.trim()) {
+        // Assign a unique ID to this search.
+        const requestId = ++searchRequestId.current;
+
+        // Wait before making the API request.
+        const timeoutId = setTimeout(async () => {
             try {
                 setLoading(true);
                 setError('');
 
-                const response = await getProducts();
+                const trimmedSearch = searchTerm.trim();
+
+                // Retrieve all products when the search is empty.
+                const response = trimmedSearch
+                    ? await searchProducts(trimmedSearch)
+                    : await getProducts();
+
+                // Ignore results belonging to an older request.
+                if (requestId !== searchRequestId.current) {
+                    return;
+                }
 
                 if (response.success) {
                     setProducts(response.data);
+                } else {
+                    setError('Unable to load products.');
                 }
             } catch {
-                setError('Unable to reload products.');
+                // Only the latest request may display an error.
+                if (requestId === searchRequestId.current) {
+                    setError('Product search failed. Please try again.');
+                }
             } finally {
-                setLoading(false);
+                // Only the latest request may update loading state.
+                if (requestId === searchRequestId.current) {
+                    setLoading(false);
+                }
             }
+        }, 300);
 
-            return;
-        }
+        // Cancel pending searches and invalidate previous requests.
+        return () => {
+            clearTimeout(timeoutId);
+            searchRequestId.current++;
+        };
+    }, [searchTerm]);
 
-        try {
-            setLoading(true);
-            setError('');
-
-            const response = await searchProducts(value);
-
-            if (response.success) {
-                setProducts(response.data);
-            } else {
-                setError('Unable to search products.');
-            }
-        } catch {
-            setError('Product search failed. Please try again.');
-        } finally {
-            setLoading(false);
-        }
+    // Update the search input.
+    // The search effect handles the actual API request.
+    const handleSearch = (value) => {
+        setSearchTerm(value);
     };
 
-    const clearFilters = async () => {
+    // Clear search and category filters.
+    const clearFilters = () => {
         setSearchTerm('');
         setSelectedCategory('');
-
-        try {
-            setLoading(true);
-            setError('');
-
-            const response = await getProducts();
-
-            if (response.success) {
-                setProducts(response.data);
-            } else {
-                setError('Unable to reload products.');
-            }
-        } catch {
-            setError('Unable to reload products.');
-        } finally {
-            setLoading(false);
-        }
     };
 
+    // Add a product to the customer's shopping cart.
     const handleAddToCart = async (product) => {
         if (!isAuthenticated) {
             navigate('/login');
@@ -135,6 +160,7 @@ function ProductList() {
 
         try {
             setAddingId(product.product_id);
+
             setCartFeedback((previous) => ({
                 ...previous,
                 [product.product_id]: null
@@ -174,6 +200,7 @@ function ProductList() {
         }
     };
 
+    // Apply the selected category to the current product results.
     const filteredProducts = products.filter((product) => {
         return (
             !selectedCategory ||
@@ -181,6 +208,7 @@ function ProductList() {
         );
     });
 
+    // Show the initial loading message.
     if (loading && products.length === 0) {
         return (
             <p className="text-center py-8 text-gray-500">
@@ -239,8 +267,12 @@ function ProductList() {
                 </div>
             </div>
 
+            {/* Display any product loading or search errors. */}
             {error && (
-                <p className="text-center py-6 text-red-500">
+                <p
+                    role="alert"
+                    className="text-center py-6 text-red-500"
+                >
                     {error}
                 </p>
             )}
@@ -251,6 +283,7 @@ function ProductList() {
                 </p>
             )}
 
+            {/* Display an empty state when no products match. */}
             {!loading && !error && filteredProducts.length === 0 && (
                 <div className="text-center py-12 bg-white rounded-2xl border border-gray-100">
                     <Package

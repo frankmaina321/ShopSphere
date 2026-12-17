@@ -14,12 +14,8 @@ export const login = async (credentials) => {
 };
 
 // Retrieve the currently authenticated customer.
-export const getCurrentUser = async (token) => {
-    const response = await api.get('/auth/me', {
-        headers: {
-            Authorization: `Bearer ${token}`
-        }
-    });
-
+// The Axios interceptor automatically attaches the saved JWT.
+export const getCurrentUser = async () => {
+    const response = await api.get('/auth/me');
     return response.data;
 };

@@ -47,21 +47,35 @@ const productSelect = `
         ON p.category_id = c.category_id
 `;
 
-// Retrieve all products.
+// Internal lookup: retrieve any product, including inactive products.
+// This is used by product management operations.
+const getProductByIdInternal = async (id) => {
+    const [rows] = await db.execute(
+        `${productSelect}
+         WHERE p.product_id = ?`,
+        [id]
+    );
+
+    return rows[0] || null;
+};
+
+// Retrieve active products for public catalogue pages.
 export const getAllProducts = async () => {
     const [rows] = await db.query(
         `${productSelect}
+         WHERE p.product_status = 'active'
          ORDER BY p.created_at DESC`
     );
 
     return rows;
 };
 
-// Retrieve a single product using its ID.
+// Retrieve one active product for public product details.
 export const getProductById = async (id) => {
     const [rows] = await db.execute(
         `${productSelect}
-         WHERE p.product_id = ?`,
+         WHERE p.product_id = ?
+         AND p.product_status = 'active'`,
         [id]
     );
 
@@ -102,7 +116,9 @@ export const createProduct = async (productData) => {
         ]
     );
 
-    return getProductById(result.insertId);
+    // Use the internal lookup so newly created inactive products
+    // can still be retrieved by the administrator operation.
+    return getProductByIdInternal(result.insertId);
 };
 
 // Update an existing product.
@@ -140,15 +156,17 @@ export const updateProduct = async (id, productData) => {
         ]
     );
 
+    // Check whether the product exists, including inactive products.
     if (result.affectedRows === 0) {
-        const existingProduct = await getProductById(id);
+        const existingProduct = await getProductByIdInternal(id);
 
         if (!existingProduct) {
             return null;
         }
     }
 
-    return getProductById(id);
+    // Return the updated product regardless of its status.
+    return getProductByIdInternal(id);
 };
 
 // Delete a product using its ID.
@@ -162,16 +180,19 @@ export const deleteProduct = async (id) => {
     return result.affectedRows > 0;
 };
 
-// Search products by name, SKU, or category name.
+// Search active products by name, SKU, or category name.
 export const searchProducts = async (searchTerm) => {
     const searchValue = `%${searchTerm}%`;
 
     const [rows] = await db.execute(
         `${productSelect}
          WHERE
-            p.product_name LIKE ?
-            OR p.sku LIKE ?
-            OR c.category_name LIKE ?
+            p.product_status = 'active'
+            AND (
+                p.product_name LIKE ?
+                OR p.sku LIKE ?
+                OR c.category_name LIKE ?
+            )
          ORDER BY p.product_name ASC`,
         [searchValue, searchValue, searchValue]
     );

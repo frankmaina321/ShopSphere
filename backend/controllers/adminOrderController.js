@@ -1,10 +1,12 @@
 
+// Import administrator order database operations.
 import {
     getAllOrders,
     getAdminOrderById,
     updateAdminOrderStatus
 } from '../models/orderModel.js';
 
+// Define every status supported by the database.
 const ALLOWED_ORDER_STATUSES = [
     'pending',
     'confirmed',
@@ -39,6 +41,7 @@ export const getOrderDetails = async (req, res) => {
     try {
         const orderId = Number(req.params.orderId);
 
+        // Validate the order ID before querying the database.
         if (!Number.isSafeInteger(orderId) || orderId <= 0) {
             return res.status(400).json({
                 success: false,
@@ -75,6 +78,7 @@ export const updateOrderStatus = async (req, res) => {
         const orderId = Number(req.params.orderId);
         const { status } = req.body;
 
+        // Validate the order ID.
         if (!Number.isSafeInteger(orderId) || orderId <= 0) {
             return res.status(400).json({
                 success: false,
@@ -82,6 +86,7 @@ export const updateOrderStatus = async (req, res) => {
             });
         }
 
+        // Validate the requested status.
         if (
             typeof status !== 'string' ||
             !ALLOWED_ORDER_STATUSES.includes(status)
@@ -95,6 +100,7 @@ export const updateOrderStatus = async (req, res) => {
 
         const updated = await updateAdminOrderStatus(orderId, status);
 
+        // Check whether the order exists.
         if (!updated) {
             return res.status(404).json({
                 success: false,
@@ -109,6 +115,14 @@ export const updateOrderStatus = async (req, res) => {
             status
         });
     } catch (error) {
+        // Invalid transitions are conflicts with the order's current state.
+        if (error.message === 'INVALID_STATUS_TRANSITION') {
+            return res.status(409).json({
+                success: false,
+                message: 'This order status transition is not allowed.'
+            });
+        }
+
         console.error('Admin update order status error:', error);
 
         return res.status(500).json({

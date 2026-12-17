@@ -1,3 +1,4 @@
+
 import db from '../config/db.js';
 import { randomUUID } from 'crypto';
 
@@ -381,7 +382,6 @@ export const getCustomerOrderById = async (userId, orderId) => {
     };
 };
 
-
 // Retrieve all orders for administrator management.
 export const getAllOrders = async () => {
     const [orders] = await db.execute(
@@ -479,15 +479,75 @@ export const getAdminOrderById = async (orderId) => {
     };
 };
 
+// Define the permitted order status transitions.
+const ORDER_STATUS_TRANSITIONS = {
+    pending: ['confirmed', 'cancelled'],
+    confirmed: ['processing', 'cancelled'],
+    processing: ['shipped', 'cancelled'],
+    shipped: ['delivered'],
+    delivered: [],
+    cancelled: []
+};
 
-// Update an order's status from the administrator dashboard.
+// Update an order's status safely from the administrator dashboard.
 export const updateAdminOrderStatus = async (orderId, status) => {
-    const [result] = await db.execute(
-        `UPDATE orders
-         SET order_status = ?
-         WHERE order_id = ?`,
-        [status, orderId]
-    );
+    const connection = await db.getConnection();
+    let transactionStarted = false;
 
-    return result.affectedRows > 0;
+    try {
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        // Lock the order while checking its current status.
+        const [orders] = await connection.execute(
+            `SELECT order_id, order_status
+             FROM orders
+             WHERE order_id = ?
+             FOR UPDATE`,
+            [orderId]
+        );
+
+        // Return false when the requested order does not exist.
+        if (orders.length === 0) {
+            await connection.commit();
+            transactionStarted = false;
+            return false;
+        }
+
+        const currentStatus = orders[0].order_status;
+
+        // Check whether the requested transition is permitted.
+        const allowedTransitions =
+            ORDER_STATUS_TRANSITIONS[currentStatus] || [];
+
+        if (!allowedTransitions.includes(status)) {
+            throw new Error('INVALID_STATUS_TRANSITION');
+        }
+
+        // Apply the status change after validation succeeds.
+        await connection.execute(
+            `UPDATE orders
+             SET order_status = ?
+             WHERE order_id = ?`,
+            [status, orderId]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        return true;
+    } catch (error) {
+        // Roll back without hiding the original error.
+        if (transactionStarted) {
+            try {
+                await connection.rollback();
+            } catch (rollbackError) {
+                console.error('Order status rollback failed:', rollbackError);
+            }
+        }
+
+        throw error;
+    } finally {
+        connection.release();
+    }
 };
